@@ -1,0 +1,161 @@
+"use client";
+
+import * as React from "react";
+import { useFormState, useFormStatus } from "react-dom";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { z } from "zod";
+import { Instagram, Youtube, Loader2, Download, AlertCircle } from "lucide-react";
+
+import { downloadVideo, type FormState } from "@/app/actions";
+import { FacebookIcon, TikTokIcon } from "@/components/icons";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { useToast } from "@/hooks/use-toast";
+
+const platforms = [
+  { id: "youtube", name: "YouTube", icon: Youtube, disabled: false },
+  { id: "tiktok", name: "TikTok", icon: TikTokIcon, disabled: true },
+  { id: "instagram", name: "Instagram", icon: Instagram, disabled: true },
+  { id: "facebook", name: "Facebook", icon: FacebookIcon, disabled: true },
+] as const;
+
+const FormSchema = z.object({
+  platform: z.enum(["youtube", "tiktok", "instagram", "facebook"], {
+    required_error: "You need to select a platform.",
+  }),
+  url: z.string().url({ message: "Please enter a valid URL." }),
+});
+
+const initialState: FormState = {
+  status: "idle",
+  message: "",
+};
+
+function SubmitButton() {
+  const { pending } = useFormStatus();
+
+  return (
+    <Button type="submit" disabled={pending} className="w-full text-lg py-6 bg-primary hover:bg-primary/90">
+      {pending ? (
+        <>
+          <Loader2 className="mr-2 h-5 w-5 animate-spin" />
+          Downloading...
+        </>
+      ) : (
+        <>
+          <Download className="mr-2 h-5 w-5" />
+          Download Video
+        </>
+      )}
+    </Button>
+  );
+}
+
+export function VideoDownloaderForm() {
+  const [state, formAction] = useFormState(downloadVideo, initialState);
+  const { toast } = useToast();
+
+  const form = useForm<z.infer<typeof FormSchema>>({
+    resolver: zodResolver(FormSchema),
+    defaultValues: {
+      url: "",
+      platform: "youtube",
+    },
+  });
+
+  React.useEffect(() => {
+    if (state.status === "error") {
+      toast({
+        variant: "destructive",
+        title: "Error",
+        description: state.message,
+      });
+    }
+  }, [state, toast]);
+
+  return (
+    <Card className="mt-8 w-full shadow-lg border-2 border-primary/10">
+      <CardContent className="p-6">
+        <Form {...form}>
+          <form action={form.handleSubmit(data => formAction(new FormData(form.element)))} className="space-y-6">
+            <FormField
+              control={form.control}
+              name="platform"
+              render={({ field }) => (
+                <FormItem className="space-y-3">
+                  <FormLabel className="text-base font-semibold text-foreground">Select a Platform</FormLabel>
+                  <FormControl>
+                    <RadioGroup
+                      onValueChange={field.onChange}
+                      defaultValue={field.value}
+                      className="grid grid-cols-2 md:grid-cols-4 gap-4"
+                    >
+                      {platforms.map((platform) => (
+                        <FormItem key={platform.id}>
+                          <FormControl>
+                            <RadioGroupItem value={platform.id} disabled={platform.disabled} className="sr-only" />
+                          </FormControl>
+                          <Label
+                            htmlFor={platform.id}
+                            className={`flex flex-col items-center justify-center rounded-md border-2 border-muted bg-popover p-4 transition-colors ${
+                              platform.disabled
+                                ? "cursor-not-allowed opacity-50"
+                                : "cursor-pointer hover:bg-accent/50 hover:text-accent-foreground [&:has([data-state=checked])]:border-accent [&:has([data-state=checked])]:bg-accent/20"
+                            }`}
+                          >
+                            <platform.icon className="mb-2 h-8 w-8 text-primary" />
+                            <span className="font-medium">{platform.name}</span>
+                          </Label>
+                        </FormItem>
+                      ))}
+                    </RadioGroup>
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+
+            <FormField
+              control={form.control}
+              name="url"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel className="text-base font-semibold text-foreground">Video URL</FormLabel>
+                  <FormControl>
+                    <Input
+                      placeholder="https://..."
+                      className="text-base py-6"
+                      {...field}
+                    />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            
+            <SubmitButton />
+
+            {state.status === "success" && state.downloadUrl && (
+              <Alert className="bg-green-100 border-green-400 text-green-800 dark:bg-green-900/50 dark:border-green-700 dark:text-green-300">
+                 <AlertCircle className="h-4 w-4 !text-green-800 dark:!text-green-300" />
+                <AlertTitle>Success!</AlertTitle>
+                <AlertDescription className="flex items-center justify-between">
+                  {state.message}
+                  <Button asChild size="sm" className="bg-primary hover:bg-primary/90">
+                    <a href={state.downloadUrl} download>Download Now</a>
+                  </Button>
+                </AlertDescription>
+              </Alert>
+            )}
+          </form>
+        </Form>
+      </CardContent>
+    </Card>
+  );
+}
