@@ -6,7 +6,7 @@ import { useFormState, useFormStatus } from "react-dom";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { Loader2, Download, Youtube, Instagram, Video, Link, ArrowLeft } from "lucide-react";
+import { Loader2, Download, Youtube, Instagram, Video, Link as LinkIcon, ArrowLeft } from "lucide-react";
 import Image from 'next/image';
 
 import { downloadVideo, type FormState } from "@/app/actions";
@@ -24,7 +24,7 @@ import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import { TikTokIcon, FacebookIcon } from "./icons";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./ui/select";
-import type { ytdl } from "ytdl-core";
+import type { VideoDetails } from "@/lib/downloader";
 
 
 const platforms = [
@@ -64,7 +64,7 @@ function SubmitButton({ selectedPlatform }: { selectedPlatform: PlatformId | nul
         </>
       ) : (
         <>
-          <Link className="mr-2 h-5 w-5" />
+          <LinkIcon className="mr-2 h-5 w-5" />
           Fetch Video
         </>
       )}
@@ -73,11 +73,11 @@ function SubmitButton({ selectedPlatform }: { selectedPlatform: PlatformId | nul
 }
 
 export function VideoDownloaderForm() {
+  // useFormState returns the current state and an action to update it.
   const [state, formAction] = useFormState(downloadVideo, initialState);
   const { toast } = useToast();
   const [selectedPlatform, setSelectedPlatform] = React.useState<PlatformId | null>(null);
   const [selectedFormatUrl, setSelectedFormatUrl] = React.useState<string | undefined>(undefined);
-
 
   const form = useForm<z.infer<typeof FormSchema>>({
     resolver: zodResolver(FormSchema),
@@ -88,21 +88,26 @@ export function VideoDownloaderForm() {
   });
 
   const handlePlatformSelect = (platformId: PlatformId) => {
-    setSelectedPlatform(platformId);
-    form.setValue("platform", platformId);
-    form.reset({ platform: platformId, url: "" });
+    const platform = platforms.find(p => p.id === platformId);
+    if (platform?.enabled) {
+      setSelectedPlatform(platformId);
+      form.setValue("platform", platformId);
+      form.reset({ platform: platformId, url: "" });
+    }
   };
   
   const resetForm = () => {
     setSelectedPlatform(null);
     form.reset({ platform: "youtube", url: "" });
-     const newInitialState: FormState = { status: "idle", message: "" };
-    (formAction as any)(newInitialState);
+     // Manually create a new initial state object and pass it to the form action
+     // This is a way to reset the form state managed by useFormState
+    const newInitialState: FormState = { status: "idle", message: "" };
+    (formAction as any)(newInitialState); // Casting to any to bypass strict typing for this one-off action
     setSelectedFormatUrl(undefined);
   }
 
   React.useEffect(() => {
-    if (state.status === "error") {
+    if (state.status === "error" && state.message) {
       toast({
         variant: "destructive",
         title: "Error",
@@ -110,8 +115,15 @@ export function VideoDownloaderForm() {
       });
     }
     if (state.status === "success" && state.videoDetails?.formats) {
-        const bestFormat = state.videoDetails.formats.find(f => (f as any).hasAudio && (f as any).hasVideo) || state.videoDetails.formats.find(f => (f as any).qualityLabel) || state.videoDetails.formats[0];
-        setSelectedFormatUrl(bestFormat.url);
+        // Find the best quality format that has both video and audio
+        const bestFormat = 
+            state.videoDetails.formats.find(f => f.hasVideo && f.hasAudio) || 
+            state.videoDetails.formats.find(f => f.qualityLabel) || 
+            state.videoDetails.formats[0];
+        
+        if(bestFormat) {
+          setSelectedFormatUrl(bestFormat.url);
+        }
     }
   }, [state, toast]);
 
@@ -119,7 +131,7 @@ export function VideoDownloaderForm() {
     <Card className="mt-8 w-full shadow-xl border-none rounded-2xl bg-white/80 dark:bg-slate-900/80 backdrop-blur-sm">
       <CardContent className="p-6">
         {selectedPlatform && (
-          <Button variant="ghost" size="sm" onClick={resetForm} className="absolute top-4 left-4 text-muted-foreground">
+          <Button variant="ghost" size="sm" onClick={resetForm} className="absolute top-4 left-4 text-muted-foreground z-10">
             <ArrowLeft className="h-4 w-4 mr-2" />
             Back
           </Button>
@@ -129,10 +141,10 @@ export function VideoDownloaderForm() {
                 <Video className="w-8 h-8 text-primary" />
             </div>
             <h1 className="text-3xl font-bold font-headline text-slate-800 dark:text-white">
-            Video Downloader
+              Video Downloader
             </h1>
             <p className="mt-2 text-base text-muted-foreground">
-            Easily download videos from your favorite platforms
+              Easily download videos from your favorite platforms
             </p>
         </div>
 
@@ -151,6 +163,7 @@ export function VideoDownloaderForm() {
                     "flex items-center justify-center gap-3 py-4 px-4 rounded-lg font-semibold transition-all duration-200 border-2",
                     "border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900",
                     !platform.enabled && "opacity-50 cursor-not-allowed",
+                    platform.enabled && `focus:ring-2 focus:ring-primary/50 ${platform.color}`,
                     platform.enabled && "hover:border-primary/50 hover:bg-primary/5 dark:hover:bg-primary/10",
                   )}
                 >
@@ -196,7 +209,7 @@ export function VideoDownloaderForm() {
                 <Image
                   src={state.videoDetails.thumbnail}
                   alt={state.videoDetails.title}
-                  fill={true}
+                  layout="fill"
                   objectFit="cover"
                 />
               </div>
@@ -214,11 +227,11 @@ export function VideoDownloaderForm() {
                 </SelectTrigger>
                 <SelectContent>
                 {state.videoDetails.formats
-                  ?.filter(f => (f as any).qualityLabel || f.container)
+                  ?.filter(f => f.qualityLabel || f.container)
                   .sort((a,b) => (parseInt((b as any).height || '0', 10) - parseInt((a as any).height || '0', 10)))
                   .map((format, index) => (
                     <SelectItem key={index} value={format.url}>
-                      {format.qualityLabel} - {format.container}
+                      {format.qualityLabel || 'Audio'} - {format.container} {format.hasVideo && format.hasAudio ? '(Video+Audio)' : format.hasVideo ? '(Video only)' : '(Audio only)'}
                     </SelectItem>
                 ))}
 
