@@ -5,7 +5,7 @@ import { useFormState, useFormStatus } from "react-dom";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { Loader2, Download, Youtube, Instagram, ArrowLeft } from "lucide-react";
+import { Loader2, Download } from "lucide-react";
 
 import { downloadVideo, type FormState } from "@/app/actions";
 import { Button } from "@/components/ui/button";
@@ -14,13 +14,13 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "
 import { Input } from "@/components/ui/input";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { useToast } from "@/hooks/use-toast";
-import { TikTokIcon, FacebookIcon } from "./icons";
+import { cn } from "@/lib/utils";
 
 const platforms = [
-  { id: "youtube", name: "YouTube", icon: <Youtube className="h-8 w-8" />, color: "bg-red-600 hover:bg-red-700", disabled: false },
-  { id: "tiktok", name: "TikTok", icon: <TikTokIcon className="h-8 w-8" />, color: "bg-black hover:bg-gray-800", disabled: true },
-  { id: "instagram", name: "Instagram", icon: <Instagram className="h-8 w-8" />, color: "bg-pink-600 hover:bg-pink-700", disabled: true },
-  { id: "facebook", name: "Facebook", icon: <FacebookIcon className="h-8 w-8" />, color: "bg-blue-600 hover:bg-blue-700", disabled: true },
+  { id: "youtube", name: "YouTube", disabled: false, color: "bg-red-600", textColor: "text-white" },
+  { id: "tiktok", name: "TikTok", disabled: true, color: "bg-slate-100", textColor: "text-slate-600" },
+  { id: "instagram", name: "Instagram", disabled: true, color: "bg-slate-100", textColor: "text-slate-600" },
+  { id: "facebook", name: "Facebook", disabled: true, color: "bg-slate-100", textColor: "text-slate-600" },
 ] as const;
 
 type PlatformId = typeof platforms[number]["id"];
@@ -39,7 +39,7 @@ function SubmitButton() {
   const { pending } = useFormStatus();
 
   return (
-    <Button type="submit" disabled={pending} className="w-full text-lg py-6 bg-primary hover:bg-primary/90">
+    <Button type="submit" disabled={pending} className="w-full text-lg py-6 bg-gradient-to-r from-purple-500 to-blue-500 hover:from-purple-600 hover:to-blue-600 text-white font-bold">
       {pending ? (
         <>
           <Loader2 className="mr-2 h-5 w-5 animate-spin" />
@@ -58,11 +58,12 @@ function SubmitButton() {
 export function VideoDownloaderForm() {
   const [state, formAction] = useFormState(downloadVideo, initialState);
   const { toast } = useToast();
-  const [selectedPlatform, setSelectedPlatform] = React.useState<PlatformId | null>(null);
+  const [selectedPlatform, setSelectedPlatform] = React.useState<PlatformId>("youtube");
 
   const form = useForm<z.infer<typeof FormSchema>>({
     resolver: zodResolver(FormSchema),
     defaultValues: {
+      platform: "youtube",
       url: "",
     },
   });
@@ -89,83 +90,57 @@ export function VideoDownloaderForm() {
         description: state.message,
       });
     } else if (state.status === "success" && state.downloadUrl) {
-      // Clear form on successful download
-      form.reset();
-      setSelectedPlatform(null);
+      form.reset({ platform: selectedPlatform, url: "" });
     }
-  }, [state, toast, form]);
+  }, [state, toast, form, selectedPlatform]);
 
-  const platformDetails = selectedPlatform ? platforms.find(p => p.id === selectedPlatform) : null;
 
   return (
-    <Card className="mt-8 w-full shadow-lg border-2 border-primary/10">
+    <Card className="mt-8 w-full shadow-xl border-none rounded-2xl bg-white/80 dark:bg-slate-900/80 backdrop-blur-sm">
       <CardContent className="p-6">
         <Form {...form}>
           <form action={formAction} className="space-y-6">
-            {!selectedPlatform ? (
-              <div className="space-y-4">
-                <p className="text-center text-base font-semibold text-foreground">
-                  Choose a platform to start
-                </p>
-                <div className="grid grid-cols-2 gap-4">
-                  {platforms.map((platform) => (
-                    <Button
-                      key={platform.id}
-                      type="button"
-                      onClick={() => handlePlatformSelect(platform.id)}
-                      disabled={platform.disabled}
-                      className={`h-24 text-lg font-bold text-white ${platform.color} flex flex-col items-center justify-center gap-2`}
-                    >
-                      {platform.icon}
-                      {platform.name}
-                    </Button>
-                  ))}
-                </div>
-              </div>
-            ) : (
-              <>
-                <div className="flex items-center gap-4">
-                  <Button
+            <div className="space-y-2">
+              <FormLabel className="text-left font-semibold text-slate-700 dark:text-slate-300">Select Platform</FormLabel>
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
+                {platforms.map((platform) => (
+                  <button
+                    key={platform.id}
                     type="button"
-                    variant="ghost"
-                    size="icon"
-                    onClick={() => setSelectedPlatform(null)}
-                    aria-label="Go back"
+                    onClick={() => handlePlatformSelect(platform.id)}
+                    disabled={platform.disabled}
+                    className={cn(
+                      "py-2 px-4 rounded-lg font-semibold transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed",
+                      selectedPlatform === platform.id ? `${platform.color} ${platform.textColor} shadow-md` : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700"
+                    )}
                   >
-                    <ArrowLeft className="h-5 w-5" />
-                  </Button>
-                  <div className="flex items-center gap-2">
-                    <div className={`p-2 rounded-md text-white ${platformDetails?.color}`}>
-                      {React.cloneElement(platformDetails?.icon as React.ReactElement, { className: "h-6 w-6" })}
-                    </div>
-                    <h2 className="text-2xl font-bold">{platformDetails?.name}</h2>
-                  </div>
-                </div>
+                    {platform.name}
+                  </button>
+                ))}
+              </div>
+            </div>
 
-                <FormField
-                  control={form.control}
-                  name="url"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel className="text-base font-semibold text-foreground">Video URL</FormLabel>
-                      <FormControl>
-                        <Input
-                          placeholder="https://..."
-                          className="text-base py-6"
-                          {...field}
-                        />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                
-                {/* Hidden platform field */}
-                <input type="hidden" {...form.register("platform")} />
+            <FormField
+              control={form.control}
+              name="url"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel className="text-left font-semibold text-slate-700 dark:text-slate-300">Video URL</FormLabel>
+                  <FormControl>
+                    <Input
+                      placeholder="Paste video URL here..."
+                      className="text-base py-6 bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 focus:ring-primary/50"
+                      {...field}
+                    />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            
+            <input type="hidden" {...form.register("platform")} />
 
-                <SubmitButton />
-              </>
-            )}
+            <SubmitButton />
             
             {state.status === "success" && state.downloadUrl && (
               <Alert className="bg-green-100 border-green-400 text-green-800 dark:bg-green-900/50 dark:border-green-700 dark:text-green-300">
