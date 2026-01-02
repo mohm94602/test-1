@@ -22,16 +22,16 @@ import {
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
-import { TikTokIcon } from "./icons";
+import { TikTokIcon, FacebookIcon } from "./icons";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./ui/select";
-import { FacebookIcon } from "./icons";
+import type { ytdl } from "ytdl-core";
 
 
 const platforms = [
-  { id: "youtube", name: "YouTube", icon: Youtube, color: "hover:bg-red-600/10 text-red-600", selectedColor: "bg-red-600 text-white"},
-  { id: "tiktok", name: "TikTok", icon: TikTokIcon, color: "hover:bg-black/10 text-black dark:text-white dark:hover:bg-white/10", selectedColor: "bg-black text-white"},
-  { id: "instagram", name: "Instagram", icon: Instagram, color: "hover:bg-pink-500/10 text-pink-500", selectedColor: "bg-gradient-to-r from-pink-500 via-red-500 to-yellow-500 text-white"},
-  { id: "facebook", name: "Facebook", icon: FacebookIcon, color: "hover:bg-blue-600/10 text-blue-600", selectedColor: "bg-blue-600 text-white"},
+  { id: "youtube", name: "YouTube", icon: Youtube, color: "hover:bg-red-600/10 text-red-600", selectedColor: "bg-red-600 text-white", enabled: true},
+  { id: "tiktok", name: "TikTok", icon: TikTokIcon, color: "hover:bg-black/10 text-black dark:text-white dark:hover:bg-white/10", selectedColor: "bg-black text-white", enabled: false},
+  { id: "instagram", name: "Instagram", icon: Instagram, color: "hover:bg-pink-500/10 text-pink-500", selectedColor: "bg-gradient-to-r from-pink-500 via-red-500 to-yellow-500 text-white", enabled: false},
+  { id: "facebook", name: "Facebook", icon: FacebookIcon, color: "hover:bg-blue-600/10 text-blue-600", selectedColor: "bg-blue-600 text-white", enabled: false},
 ] as const;
 
 type PlatformId = (typeof platforms)[number]["id"];
@@ -76,6 +76,8 @@ export function VideoDownloaderForm() {
   const [state, formAction] = useFormState(downloadVideo, initialState);
   const { toast } = useToast();
   const [selectedPlatform, setSelectedPlatform] = React.useState<PlatformId | null>(null);
+  const [selectedFormatUrl, setSelectedFormatUrl] = React.useState<string | undefined>(undefined);
+
 
   const form = useForm<z.infer<typeof FormSchema>>({
     resolver: zodResolver(FormSchema),
@@ -86,14 +88,6 @@ export function VideoDownloaderForm() {
   });
 
   const handlePlatformSelect = (platformId: PlatformId) => {
-    if (platformId !== 'youtube') {
-      toast({
-        variant: "destructive",
-        title: "Platform not supported",
-        description: "Only YouTube is supported at the moment.",
-      });
-      return;
-    }
     setSelectedPlatform(platformId);
     form.setValue("platform", platformId);
     form.reset({ platform: platformId, url: "" });
@@ -104,6 +98,7 @@ export function VideoDownloaderForm() {
     form.reset({ platform: "youtube", url: "" });
      const newInitialState: FormState = { status: "idle", message: "" };
     (formAction as any)(newInitialState);
+    setSelectedFormatUrl(undefined);
   }
 
   React.useEffect(() => {
@@ -113,6 +108,10 @@ export function VideoDownloaderForm() {
         title: "Error",
         description: state.message,
       });
+    }
+    if (state.status === "success" && state.videoDetails?.formats) {
+        const bestFormat = state.videoDetails.formats.find(f => (f as any).hasAudio && (f as any).hasVideo) || state.videoDetails.formats.find(f => (f as any).qualityLabel) || state.videoDetails.formats[0];
+        setSelectedFormatUrl(bestFormat.url);
     }
   }, [state, toast]);
 
@@ -147,11 +146,12 @@ export function VideoDownloaderForm() {
                   key={platform.id}
                   type="button"
                   onClick={() => handlePlatformSelect(platform.id)}
+                  disabled={!platform.enabled}
                   className={cn(
                     "flex items-center justify-center gap-3 py-4 px-4 rounded-lg font-semibold transition-all duration-200 border-2",
                     "border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900",
-                    "hover:border-primary/50 hover:bg-primary/5 dark:hover:bg-primary/10",
-                    platform.id !== 'youtube' && 'opacity-50 cursor-not-allowed'
+                    !platform.enabled && "opacity-50 cursor-not-allowed",
+                    platform.enabled && "hover:border-primary/50 hover:bg-primary/5 dark:hover:bg-primary/10",
                   )}
                 >
                   <Icon className="w-7 h-7" />
@@ -208,23 +208,24 @@ export function VideoDownloaderForm() {
 
             <div>
               <h4 className="font-semibold mb-2">Download Options:</h4>
-              <Select>
+              <Select onValueChange={setSelectedFormatUrl} defaultValue={selectedFormatUrl}>
                 <SelectTrigger>
                   <SelectValue placeholder="Choose a format" />
                 </SelectTrigger>
                 <SelectContent>
-                  {state.videoDetails.formats
-                    ?.filter(f => f.qualityLabel && f.container)
-                    .sort((a,b) => (parseInt(b.qualityLabel, 10) - parseInt(a.qualityLabel, 10)))
-                    .map((format, index) => (
-                      <SelectItem key={index} value={format.url}>
-                        {format.qualityLabel} - {format.container}
-                      </SelectItem>
-                  ))}
+                {state.videoDetails.formats
+                  ?.filter(f => (f as any).qualityLabel || f.container)
+                  .sort((a,b) => (parseInt((b as any).height || '0', 10) - parseInt((a as any).height || '0', 10)))
+                  .map((format, index) => (
+                    <SelectItem key={index} value={format.url}>
+                      {format.qualityLabel} - {format.container}
+                    </SelectItem>
+                ))}
+
                 </SelectContent>
               </Select>
                <Button asChild className="w-full mt-2 text-lg py-6 bg-gradient-to-r from-green-500 to-teal-500 hover:from-green-600 hover:to-teal-600 text-white font-bold">
-                 <a href={state.videoDetails.formats?.find(f => f.hasAudio && f.hasVideo)?.url || state.videoDetails.url} download>
+                 <a href={selectedFormatUrl} download>
                   <Download className="mr-2 h-5 w-5" />
                   Download
                  </a>
