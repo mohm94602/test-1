@@ -1,6 +1,8 @@
+
 "use server";
 
 import { z } from "zod";
+import { getVideoDetails, type VideoDetails } from "@/lib/downloader";
 
 const FormSchema = z.object({
   platform: z.enum(["youtube", "tiktok", "instagram", "facebook"]),
@@ -10,7 +12,7 @@ const FormSchema = z.object({
 export type FormState = {
   status: "success" | "error" | "idle";
   message: string;
-  downloadUrl?: string;
+  videoDetails?: VideoDetails;
 };
 
 export async function downloadVideo(
@@ -34,29 +36,19 @@ export async function downloadVideo(
 
     const { platform, url } = validatedFields.data;
 
-    if (platform !== 'youtube') {
-      return {
-        status: 'error',
-        message: `Downloading from ${platform} is not supported yet.`,
-      };
-    }
-
-    // Simulate network delay and processing
-    await new Promise((resolve) => setTimeout(resolve, 2000));
-
-    // For this demonstration, we'll return a placeholder URL.
-    const downloadUrl = "#"; // Replace with actual download link logic
+    const videoDetails = await getVideoDetails(platform, url);
 
     return {
       status: "success",
-      message: `Video from ${platform} is ready for download.`,
-      downloadUrl: downloadUrl,
+      message: "Video details fetched successfully.",
+      videoDetails,
     };
-  } catch (error) {
+    
+  } catch (error: any) {
     console.error(error);
     return {
       status: "error",
-      message: "An unexpected error occurred. Please try again.",
+      message: error.message || "An unexpected error occurred. Please try again.",
     };
   }
 }

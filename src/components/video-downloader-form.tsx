@@ -1,3 +1,4 @@
+
 "use client";
 
 import * as React from "react";
@@ -5,25 +6,35 @@ import { useFormState, useFormStatus } from "react-dom";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { Loader2, Download } from "lucide-react";
+import { Loader2, Download, Youtube, Instagram, Video, Link, ArrowLeft } from "lucide-react";
+import Image from 'next/image';
 
 import { downloadVideo, type FormState } from "@/app/actions";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
+import {
+  Form,
+  FormControl,
+  FormField,
+  FormItem,
+  FormMessage,
+} from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
+import { TikTokIcon } from "./icons";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./ui/select";
+import { FacebookIcon } from "./icons";
+
 
 const platforms = [
-  { id: "youtube", name: "YouTube", disabled: false, color: "bg-red-600", textColor: "text-white" },
-  { id: "tiktok", name: "TikTok", disabled: true, color: "bg-slate-100", textColor: "text-slate-600" },
-  { id: "instagram", name: "Instagram", disabled: true, color: "bg-slate-100", textColor: "text-slate-600" },
-  { id: "facebook", name: "Facebook", disabled: true, color: "bg-slate-100", textColor: "text-slate-600" },
+  { id: "youtube", name: "YouTube", icon: Youtube, color: "hover:bg-red-600/10 text-red-600", selectedColor: "bg-red-600 text-white"},
+  { id: "tiktok", name: "TikTok", icon: TikTokIcon, color: "hover:bg-black/10 text-black dark:text-white dark:hover:bg-white/10", selectedColor: "bg-black text-white"},
+  { id: "instagram", name: "Instagram", icon: Instagram, color: "hover:bg-pink-500/10 text-pink-500", selectedColor: "bg-gradient-to-r from-pink-500 via-red-500 to-yellow-500 text-white"},
+  { id: "facebook", name: "Facebook", icon: FacebookIcon, color: "hover:bg-blue-600/10 text-blue-600", selectedColor: "bg-blue-600 text-white"},
 ] as const;
 
-type PlatformId = typeof platforms[number]["id"];
+type PlatformId = (typeof platforms)[number]["id"];
 
 const FormSchema = z.object({
   platform: z.enum(["youtube", "tiktok", "instagram", "facebook"]),
@@ -35,20 +46,26 @@ const initialState: FormState = {
   message: "",
 };
 
-function SubmitButton() {
+function SubmitButton({ selectedPlatform }: { selectedPlatform: PlatformId | null }) {
   const { pending } = useFormStatus();
 
+  if (!selectedPlatform) return null;
+
   return (
-    <Button type="submit" disabled={pending} className="w-full text-lg py-6 bg-gradient-to-r from-purple-500 to-blue-500 hover:from-purple-600 hover:to-blue-600 text-white font-bold">
+    <Button
+      type="submit"
+      disabled={pending}
+      className="w-full text-lg py-6 bg-gradient-to-r from-purple-500 to-blue-500 hover:from-purple-600 hover:to-blue-600 text-white font-bold"
+    >
       {pending ? (
         <>
           <Loader2 className="mr-2 h-5 w-5 animate-spin" />
-          Processing...
+          Fetching...
         </>
       ) : (
         <>
-          <Download className="mr-2 h-5 w-5" />
-          Download Video
+          <Link className="mr-2 h-5 w-5" />
+          Fetch Video
         </>
       )}
     </Button>
@@ -58,7 +75,7 @@ function SubmitButton() {
 export function VideoDownloaderForm() {
   const [state, formAction] = useFormState(downloadVideo, initialState);
   const { toast } = useToast();
-  const [selectedPlatform, setSelectedPlatform] = React.useState<PlatformId>("youtube");
+  const [selectedPlatform, setSelectedPlatform] = React.useState<PlatformId | null>(null);
 
   const form = useForm<z.infer<typeof FormSchema>>({
     resolver: zodResolver(FormSchema),
@@ -69,18 +86,25 @@ export function VideoDownloaderForm() {
   });
 
   const handlePlatformSelect = (platformId: PlatformId) => {
-    const platform = platforms.find(p => p.id === platformId);
-    if (platform?.disabled) {
+    if (platformId !== 'youtube') {
       toast({
         variant: "destructive",
-        title: "Not Supported",
-        description: `${platform.name} is not supported for downloads yet.`,
+        title: "Platform not supported",
+        description: "Only YouTube is supported at the moment.",
       });
       return;
     }
     setSelectedPlatform(platformId);
     form.setValue("platform", platformId);
+    form.reset({ platform: platformId, url: "" });
   };
+  
+  const resetForm = () => {
+    setSelectedPlatform(null);
+    form.reset({ platform: "youtube", url: "" });
+     const newInitialState: FormState = { status: "idle", message: "" };
+    (formAction as any)(newInitialState);
+  }
 
   React.useEffect(() => {
     if (state.status === "error") {
@@ -89,73 +113,125 @@ export function VideoDownloaderForm() {
         title: "Error",
         description: state.message,
       });
-    } else if (state.status === "success" && state.downloadUrl) {
-      form.reset({ platform: selectedPlatform, url: "" });
     }
-  }, [state, toast, form, selectedPlatform]);
-
+  }, [state, toast]);
 
   return (
     <Card className="mt-8 w-full shadow-xl border-none rounded-2xl bg-white/80 dark:bg-slate-900/80 backdrop-blur-sm">
       <CardContent className="p-6">
-        <Form {...form}>
-          <form action={formAction} className="space-y-6">
-            <div className="space-y-2">
-              <FormLabel className="text-left font-semibold text-slate-700 dark:text-slate-300">Select Platform</FormLabel>
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
-                {platforms.map((platform) => (
-                  <button
-                    key={platform.id}
-                    type="button"
-                    onClick={() => handlePlatformSelect(platform.id)}
-                    disabled={platform.disabled}
-                    className={cn(
-                      "py-2 px-4 rounded-lg font-semibold transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed",
-                      selectedPlatform === platform.id ? `${platform.color} ${platform.textColor} shadow-md` : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700"
-                    )}
-                  >
-                    {platform.name}
-                  </button>
-                ))}
-              </div>
+        {selectedPlatform && (
+          <Button variant="ghost" size="sm" onClick={resetForm} className="absolute top-4 left-4 text-muted-foreground">
+            <ArrowLeft className="h-4 w-4 mr-2" />
+            Back
+          </Button>
+        )}
+        <div className="flex flex-col items-center justify-center pt-8">
+            <div className="inline-flex items-center justify-center p-3 mb-4 bg-primary/10 rounded-xl">
+                <Video className="w-8 h-8 text-primary" />
             </div>
+            <h1 className="text-3xl font-bold font-headline text-slate-800 dark:text-white">
+            Video Downloader
+            </h1>
+            <p className="mt-2 text-base text-muted-foreground">
+            Easily download videos from your favorite platforms
+            </p>
+        </div>
 
-            <FormField
-              control={form.control}
-              name="url"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel className="text-left font-semibold text-slate-700 dark:text-slate-300">Video URL</FormLabel>
-                  <FormControl>
-                    <Input
-                      placeholder="Paste video URL here..."
-                      className="text-base py-6 bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 focus:ring-primary/50"
-                      {...field}
-                    />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            
-            <input type="hidden" {...form.register("platform")} />
 
-            <SubmitButton />
-            
-            {state.status === "success" && state.downloadUrl && (
-              <Alert className="bg-green-100 border-green-400 text-green-800 dark:bg-green-900/50 dark:border-green-700 dark:text-green-300">
-                <Download className="h-4 w-4 !text-green-800 dark:!text-green-300" />
-                <AlertTitle>Success!</AlertTitle>
-                <AlertDescription className="flex flex-col sm:flex-row items-center justify-between gap-4">
-                  <span>Your video is ready to download.</span>
-                  <Button asChild size="sm" className="bg-green-600 hover:bg-green-700 text-white">
-                    <a href={state.downloadUrl} download>Download Now</a>
-                  </Button>
-                </AlertDescription>
-              </Alert>
-            )}
-          </form>
-        </Form>
+        {!selectedPlatform && (
+           <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-8">
+            {platforms.map((platform) => {
+              const Icon = platform.icon;
+              return (
+                <button
+                  key={platform.id}
+                  type="button"
+                  onClick={() => handlePlatformSelect(platform.id)}
+                  className={cn(
+                    "flex items-center justify-center gap-3 py-4 px-4 rounded-lg font-semibold transition-all duration-200 border-2",
+                    "border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900",
+                    "hover:border-primary/50 hover:bg-primary/5 dark:hover:bg-primary/10",
+                    platform.id !== 'youtube' && 'opacity-50 cursor-not-allowed'
+                  )}
+                >
+                  <Icon className="w-7 h-7" />
+                  <span className="text-lg">{platform.name}</span>
+                </button>
+              );
+            })}
+          </div>
+        )}
+
+        {selectedPlatform && !state.videoDetails && (
+          <Form {...form}>
+            <form action={formAction} className="space-y-6 pt-8">
+              <FormField
+                control={form.control}
+                name="url"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormControl>
+                      <Input
+                        placeholder={`Paste ${platforms.find(p=>p.id === selectedPlatform)?.name} video URL here...`}
+                        className="text-base py-6 bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 focus:ring-primary/50"
+                        {...field}
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              <input type="hidden" {...form.register("platform")} value={selectedPlatform} />
+
+              <SubmitButton selectedPlatform={selectedPlatform} />
+            </form>
+          </Form>
+        )}
+
+        {state.status === "success" && state.videoDetails && (
+          <div className="pt-8 space-y-6">
+            <Card className="overflow-hidden">
+              <div className="relative w-full aspect-video">
+                <Image
+                  src={state.videoDetails.thumbnail}
+                  alt={state.videoDetails.title}
+                  fill={true}
+                  objectFit="cover"
+                />
+              </div>
+              <CardContent className="p-4 bg-slate-50 dark:bg-slate-800">
+                <h3 className="font-bold text-lg truncate">{state.videoDetails.title}</h3>
+                <p className="text-sm text-muted-foreground">Duration: {state.videoDetails.duration}</p>
+              </CardContent>
+            </Card>
+
+            <div>
+              <h4 className="font-semibold mb-2">Download Options:</h4>
+              <Select>
+                <SelectTrigger>
+                  <SelectValue placeholder="Choose a format" />
+                </SelectTrigger>
+                <SelectContent>
+                  {state.videoDetails.formats
+                    ?.filter(f => f.qualityLabel && f.container)
+                    .sort((a,b) => (parseInt(b.qualityLabel, 10) - parseInt(a.qualityLabel, 10)))
+                    .map((format, index) => (
+                      <SelectItem key={index} value={format.url}>
+                        {format.qualityLabel} - {format.container}
+                      </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+               <Button asChild className="w-full mt-2 text-lg py-6 bg-gradient-to-r from-green-500 to-teal-500 hover:from-green-600 hover:to-teal-600 text-white font-bold">
+                 <a href={state.videoDetails.formats?.find(f => f.hasAudio && f.hasVideo)?.url || state.videoDetails.url} download>
+                  <Download className="mr-2 h-5 w-5" />
+                  Download
+                 </a>
+               </Button>
+            </div>
+          </div>
+        )}
       </CardContent>
     </Card>
   );
