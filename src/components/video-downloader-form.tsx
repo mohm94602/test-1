@@ -5,10 +5,9 @@ import { useFormState, useFormStatus } from "react-dom";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { Instagram, Youtube, Loader2, Download, AlertCircle } from "lucide-react";
+import { Loader2, Download, AlertCircle } from "lucide-react";
 
 import { downloadVideo, type FormState } from "@/app/actions";
-import { FacebookIcon, TikTokIcon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
@@ -19,10 +18,10 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { useToast } from "@/hooks/use-toast";
 
 const platforms = [
-  { id: "youtube", name: "YouTube", icon: Youtube, disabled: false },
-  { id: "tiktok", name: "TikTok", icon: TikTokIcon, disabled: true },
-  { id: "instagram", name: "Instagram", icon: Instagram, disabled: true },
-  { id: "facebook", name: "Facebook", icon: FacebookIcon, disabled: true },
+  { id: "youtube", name: "YouTube", color: "hover:bg-red-600/50 [&:has([data-state=checked])]:border-red-600 [&:has([data-state=checked])]:bg-red-600/20 [&:has([data-state=checked])]:text-red-800 dark:[&:has([data-state=checked])]:text-red-300", disabled: false },
+  { id: "tiktok", name: "TikTok", color: "hover:bg-black/50 [&:has([data-state=checked])]:border-black [&:has([data-state=checked])]:bg-black/20 [&:has([data-state=checked])]:text-black dark:[&:has([data-state=checked])]:border-white dark:[&:has([data-state=checked])]:bg-white/20 dark:[&:has([data-state=checked])]:text-white", disabled: true },
+  { id: "instagram", name: "Instagram", color: "hover:bg-pink-500/50 [&:has([data-state=checked])]:border-pink-500 [&:has([data-state=checked])]:bg-pink-500/20 [&:has([data-state=checked])]:text-pink-800 dark:[&:has([data-state=checked])]:text-pink-300", disabled: true },
+  { id: "facebook", name: "Facebook", color: "hover:bg-blue-600/50 [&:has([data-state=checked])]:border-blue-600 [&:has([data-state=checked])]:bg-blue-600/20 [&:has([data-state=checked])]:text-blue-800 dark:[&:has([data-state=checked])]:text-blue-300", disabled: true },
 ] as const;
 
 const FormSchema = z.object({
@@ -76,6 +75,11 @@ export function VideoDownloaderForm() {
         title: "Error",
         description: state.message,
       });
+    } else if (state.status === 'success' && !state.downloadUrl) {
+      toast({
+        title: "Processing",
+        description: state.message,
+      });
     }
   }, [state, toast]);
 
@@ -83,7 +87,7 @@ export function VideoDownloaderForm() {
     <Card className="mt-8 w-full shadow-lg border-2 border-primary/10">
       <CardContent className="p-6">
         <Form {...form}>
-          <form action={form.handleSubmit(data => formAction(new FormData(form.element)))} className="space-y-6">
+          <form action={formAction} className="space-y-6">
             <FormField
               control={form.control}
               name="platform"
@@ -92,6 +96,7 @@ export function VideoDownloaderForm() {
                   <FormLabel className="text-base font-semibold text-foreground">Select a Platform</FormLabel>
                   <FormControl>
                     <RadioGroup
+                      name={field.name}
                       onValueChange={field.onChange}
                       defaultValue={field.value}
                       className="grid grid-cols-2 md:grid-cols-4 gap-4"
@@ -103,14 +108,13 @@ export function VideoDownloaderForm() {
                           </FormControl>
                           <Label
                             htmlFor={platform.id}
-                            className={`flex flex-col items-center justify-center rounded-md border-2 border-muted bg-popover p-4 transition-colors ${
+                            className={`flex h-20 items-center justify-center rounded-md border-2 border-muted bg-popover p-4 text-lg font-bold transition-colors ${
                               platform.disabled
                                 ? "cursor-not-allowed opacity-50"
-                                : "cursor-pointer hover:bg-accent/50 hover:text-accent-foreground [&:has([data-state=checked])]:border-accent [&:has([data-state=checked])]:bg-accent/20"
+                                : `cursor-pointer ${platform.color}`
                             }`}
                           >
-                            <platform.icon className="mb-2 h-8 w-8 text-primary" />
-                            <span className="font-medium">{platform.name}</span>
+                            {platform.name}
                           </Label>
                         </FormItem>
                       ))}
