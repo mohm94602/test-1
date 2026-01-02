@@ -1,4 +1,4 @@
-
+// src/app/actions.ts
 "use server";
 
 import { z } from "zod";
@@ -36,7 +36,7 @@ export async function downloadVideo(
 
     const { platform, url } = validatedFields.data;
 
-    const videoDetails = await getVideoDetails(platform, url);
+    const videoDetails = await getVideoDetails(url, platform);
 
     return {
       status: "success",
